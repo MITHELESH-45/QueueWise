@@ -1,6 +1,10 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { connectDatabase, disconnectDatabase } from '../../src/config/db.js';
+import {
+  connectDatabase,
+  disconnectDatabase,
+  checkDatabaseHealth,
+} from '../../src/config/db.js';
 
 function createMockClient({
   connectError = null,
@@ -119,5 +123,30 @@ describe('database connection module', () => {
       () => disconnectDatabase(failing.client),
       /Failed to disconnect from MongoDB/
     );
+  });
+
+  it('checkDatabaseHealth returns true when connected and ping succeeds, and false on disconnect or timeout', async () => {
+    const healthyClient = {
+      connection: {
+        readyState: 1,
+        db: { admin: () => ({ ping: async () => ({ ok: 1 }) }) },
+      },
+    };
+    assert.equal(await checkDatabaseHealth(healthyClient, 100), true);
+
+    const disconnectedClient = { connection: { readyState: 0 } };
+    assert.equal(await checkDatabaseHealth(disconnectedClient, 100), false);
+
+    const slowClient = {
+      connection: {
+        readyState: 1,
+        db: {
+          admin: () => ({
+            ping: () => new Promise((resolve) => setTimeout(resolve, 200)),
+          }),
+        },
+      },
+    };
+    assert.equal(await checkDatabaseHealth(slowClient, 20), false);
   });
 });

@@ -111,6 +111,22 @@ describe('createApp foundational security middleware', () => {
       assert.deepEqual(res.body, expectedBody);
     }
   });
+
+  it('validates Origin before JSON body parsing on unsafe methods', async () => {
+    const app = createTestApp();
+    const res = await request(app)
+      .post(`${API_BASE_PATH}/test-resource`)
+      .set('Origin', 'https://evil.example.com')
+      .set('Content-Type', 'application/json')
+      .send('{"malformedJson": ');
+
+    assert.equal(res.status, 403);
+    assert.deepEqual(res.body, {
+      success: false,
+      message: 'Request origin not allowed',
+      code: 'INVALID_ORIGIN',
+    });
+  });
 });
 
 describe('GET /api/v1/health and centralized error handling', () => {
