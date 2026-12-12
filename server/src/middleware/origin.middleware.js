@@ -1,3 +1,5 @@
+import { AppError } from '../utils/appError.js';
+
 const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
 
 /**
@@ -23,11 +25,7 @@ export function createOriginMiddleware(allowedOrigins = []) {
       origin.toLowerCase() === 'null' ||
       !trustedOrigins.has(origin)
     ) {
-      return res.status(403).json({
-        success: false,
-        message: 'Request origin not allowed',
-        code: 'INVALID_ORIGIN',
-      });
+      return next(new AppError(403, 'INVALID_ORIGIN', 'Request origin not allowed'));
     }
 
     return next();

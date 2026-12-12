@@ -30,7 +30,7 @@ export async function connectDatabase(uri, client = mongoose) {
   try {
     hello = await client.connection.db.admin().command({ hello: 1 });
   } catch {
-    await client.disconnect().catch(() => {});
+    await client.disconnect().catch(() => { });
     throw new Error('Failed to verify MongoDB topology');
   }
 
@@ -40,13 +40,44 @@ export async function connectDatabase(uri, client = mongoose) {
     hello.logicalSessionTimeoutMinutes > 0;
 
   if (!hasReplicaSet || !hasSessionSupport) {
-    await client.disconnect().catch(() => {});
+    await client.disconnect().catch(() => { });
     throw new Error(
       'MongoDB must be running as a replica set with logical session support'
     );
   }
 
   console.info('MongoDB connected (replica set verified)');
+}
+
+/**
+ * Checks Mongoose connection readiness and performs a bounded database ping.
+ * Never throws or exposes credentials/internal connection details.
+ *
+ * @param {typeof mongoose} [client=mongoose]
+ * @param {number} [timeoutMs=2000]
+ * @returns {Promise<boolean>}
+ */
+export async function checkDatabaseHealth(client = mongoose, timeoutMs = 2000) {
+  if (client?.connection?.readyState !== 1 || !client?.connection?.db) {
+    return false;
+  }
+
+  let timerId;
+  try {
+    const pingPromise = client.connection.db.admin().ping();
+    const timeoutPromise = new Promise((_, reject) => {
+      timerId = setTimeout(() => reject(new Error('Database ping timeout')), timeoutMs);
+    });
+
+    await Promise.race([pingPromise, timeoutPromise]);
+    return true;
+  } catch {
+    return false;
+  } finally {
+    if (timerId !== undefined) {
+      clearTimeout(timerId);
+    }
+  }
 }
 
 /**
