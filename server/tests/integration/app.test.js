@@ -5,10 +5,15 @@ import { createApp, API_BASE_PATH } from '../../src/app.js';
 import { checkDatabaseHealth } from '../../src/config/db.js';
 
 const TRUSTED_ORIGIN = 'http://localhost:5173';
+const TEST_JWT_SECRET = 'test-secret-key-at-least-32-utf8-bytes-long';
 
 function createTestApp(options = {}) {
   return createApp(
-    { ALLOWED_ORIGINS: [TRUSTED_ORIGIN] },
+    {
+      NODE_ENV: 'test',
+      JWT_SECRET: TEST_JWT_SECRET,
+      ALLOWED_ORIGINS: [TRUSTED_ORIGIN],
+    },
     {
       ...options,
       registerTestRoutes: (app) => {
