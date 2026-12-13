@@ -1,6 +1,11 @@
 import mongoose from 'mongoose';
+import { Business } from '../models/business.js';
+import { Service } from '../models/service.js';
+import { DailyQueue } from '../models/dailyQueue.js';
+import { Ticket } from '../models/ticket.js';
 
 const DEFAULT_TIMEOUT_MS = 5000;
+const CORE_MODELS = [Business, Service, DailyQueue, Ticket];
 
 /**
  * Connects to MongoDB with bounded timeouts, disabled buffering/auto-indexing,
@@ -47,6 +52,45 @@ export async function connectDatabase(uri, client = mongoose) {
   }
 
   console.info('MongoDB connected (replica set verified)');
+}
+
+/**
+ * Explicitly creates the four core collections if missing and builds
+ * all declared schema indexes safely using createIndexes().
+ * Never drops collections, indexes, or existing documents.
+ *
+ * @param {Array<import('mongoose').Model>} [models=CORE_MODELS]
+ * @param {typeof mongoose} [client=mongoose]
+ */
+export async function initializeDatabase(models = CORE_MODELS, client = mongoose) {
+  try {
+    const db = client.connection?.db;
+    const existingNames = new Set();
+
+    if (db && typeof db.listCollections === 'function') {
+      const collections = await db.listCollections({}, { nameOnly: true }).toArray();
+      for (const col of collections) {
+        existingNames.add(col.name);
+      }
+    }
+
+    for (const model of models) {
+      const collectionName = model.collection?.collectionName || model.collection?.name;
+      if (!collectionName || !existingNames.has(collectionName)) {
+        try {
+          await model.createCollection();
+        } catch (err) {
+          if (err?.code !== 48 && err?.codeName !== 'NamespaceExists') {
+            throw err;
+          }
+        }
+      }
+
+      await model.createIndexes();
+    }
+  } catch {
+    throw new Error('Failed to initialize database collections and indexes');
+  }
 }
 
 /**

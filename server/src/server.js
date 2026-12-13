@@ -1,11 +1,16 @@
 import { readEnv } from './config/env.js';
-import { connectDatabase, disconnectDatabase } from './config/db.js';
+import {
+  connectDatabase,
+  disconnectDatabase,
+  initializeDatabase,
+} from './config/db.js';
 import { createApp } from './app.js';
 
 async function startServer() {
   const config = readEnv();
 
   await connectDatabase(config.MONGODB_URI);
+  await initializeDatabase();
 
   const app = createApp(config);
 
